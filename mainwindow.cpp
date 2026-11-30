@@ -12,6 +12,14 @@
 #include <QStandardPaths>
 #include <QTableWidgetItem>
 
+#include <QCalendarWidget>
+#include <QIcon>
+#include <QPainter>
+#include <QPen>
+#include <QPixmap>
+#include <QPolygonF>
+#include <QToolButton>
+
 #include <cstring>
 #include <exception>
 #include <string>
@@ -32,12 +40,12 @@ static void hitungUlang(Tugas &t)
 static QColor warnaKuadran(KuadranEisenhower k)
 {
     switch (k) {
-    case Q1_LAKUKAN:     return QColor("#ef4444");
-    case Q2_JADWALKAN:   return QColor("#eab308");
-    case Q3_DELEGASIKAN: return QColor("#f97316");
-    case Q4_ELIMINASI:   return QColor("#22c55e");
+    case Q1_LAKUKAN:     return QColor::fromRgb(0xef4444);
+    case Q2_JADWALKAN:   return QColor::fromRgb(0xeab308);
+    case Q3_DELEGASIKAN: return QColor::fromRgb(0xf97316);
+    case Q4_ELIMINASI:   return QColor::fromRgb(0x22c55e);
     }
-    return QColor("#9ca3af");
+    return QColor::fromRgb(0x9ca3af);
 }
 
 static QString teksKuadran(KuadranEisenhower k)
@@ -68,6 +76,40 @@ static QTableWidgetItem *buatItem(const QString &teks, Qt::Alignment rata = Qt::
     return item;
 }
 
+// Menggambar panah kecil. arah: 0 = bawah, 1 = kiri, 2 = kanan
+static QPixmap buatPanah(int arah, const QColor &warna)
+{
+    const int ukuran = 16;          // ukuran logis
+    const int px = ukuran * 2;      // render 2x agar tajam di layar HiDPI
+
+    QPixmap pm(px, px);
+    pm.fill(Qt::transparent);
+
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(QPen(warna, 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+
+    QPolygonF garis;
+    const qreal s = px;
+    switch (arah) {
+    case 0:
+        garis << QPointF(s * 0.25, s * 0.38) << QPointF(s * 0.50, s * 0.63) << QPointF(s * 0.75, s * 0.38);
+        break;
+    case 1:
+        garis << QPointF(s * 0.62, s * 0.25) << QPointF(s * 0.37, s * 0.50) << QPointF(s * 0.62, s * 0.75);
+        break;
+    default:
+        garis << QPointF(s * 0.38, s * 0.25) << QPointF(s * 0.63, s * 0.50) << QPointF(s * 0.38, s * 0.75);
+        break;
+    }
+    p.drawPolyline(garis);
+    p.end();
+
+    pm.setDevicePixelRatio(2.0);
+    return pm;
+}
+
 // ---------------------------------------------------------------------------
 // Konstruktor & Destruktor
 // ---------------------------------------------------------------------------
@@ -89,6 +131,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
     QDir().mkpath(folder);
     pathFile = folder + "/data_tugas.txt";
+    siapkanIkon(folder);
 
     // Label info ditampilkan sebagai teks biasa (nama tugas bisa berisi karakter < >)
     ui->labelRekomendasi->setTextFormat(Qt::PlainText);
@@ -325,6 +368,10 @@ void MainWindow::refreshTampilan(int idDipilih)
 
 void MainWindow::isiTabel(const Tugas *data, int n)
 {
+    if (data == nullptr || n < 0) {
+        n = 0;
+    }
+
     ui->tabelTugas->blockSignals(true);
     ui->tabelTugas->clearContents();
     ui->tabelTugas->setRowCount(n);
@@ -332,7 +379,7 @@ void MainWindow::isiTabel(const Tugas *data, int n)
     const Qt::Alignment tengah = Qt::AlignCenter;
 
     for (int r = 0; r < n; r++) {
-        const Tugas &t = *(data + r);
+        const Tugas &t = data[r];
         const bool selesai = (t.status == SELESAI);
 
         // Kolom 5: Sisa Hari
@@ -355,7 +402,7 @@ void MainWindow::isiTabel(const Tugas *data, int n)
 
         QTableWidgetItem *itemKuadran = buatItem(teksKuadran(t.kuadran), tengah);
         itemKuadran->setBackground(QBrush(warnaKuadran(t.kuadran)));
-        itemKuadran->setForeground(QBrush(QColor("#0d0f14")));
+        itemKuadran->setForeground(QBrush(QColor::fromRgb(0x0d0f14)));
         QFont f = itemKuadran->font();
         f.setBold(true);
         itemKuadran->setFont(f);
@@ -373,7 +420,7 @@ void MainWindow::isiTabel(const Tugas *data, int n)
         if (selesai) {
             for (int c = 0; c < 8; c++) {
                 if (c == 1) continue; // kolom kuadran tetap berwarna
-                ui->tabelTugas->item(r, c)->setForeground(QBrush(QColor("#6b7280")));
+                ui->tabelTugas->item(r, c)->setForeground(QBrush(QColor::fromRgb(0x6b7280)));
             }
         }
     }
@@ -454,4 +501,34 @@ int MainWindow::idTerpilih() const
 void MainWindow::simpanData()
 {
     simpanKeFile(daftar, jumlah, pathFile.toLocal8Bit().toStdString());
+}
+
+void MainWindow::siapkanIkon(const QString &folder)
+{
+    const QColor terang = QColor::fromRgb(0xe5e7eb);
+
+    // 1) Panah dropdown untuk QDateEdit dan QComboBox (lewat stylesheet)
+    const QString fileBawah = folder + "/panah_bawah.png";
+    buatPanah(0, terang).save(fileBawah, "PNG");
+
+    setStyleSheet(styleSheet() + QString(
+        "QDateEdit::drop-down, QComboBox::drop-down {"
+        "  subcontrol-origin: padding; subcontrol-position: center right;"
+        "  border: none; width: 28px; }"
+        "QDateEdit::down-arrow, QComboBox::down-arrow {"
+        "  image: url(\"%1\"); width: 16px; height: 16px; }"
+    ).arg(fileBawah));
+
+    // 2) Panah maju/mundur bulan di popup kalender
+    QCalendarWidget *kalender = ui->inputDeadline->calendarWidget();
+    if (kalender != nullptr) {
+        if (QToolButton *prev = kalender->findChild<QToolButton *>("qt_calendar_prevmonth")) {
+            prev->setIcon(QIcon(buatPanah(1, terang)));
+            prev->setIconSize(QSize(18, 18));
+        }
+        if (QToolButton *next = kalender->findChild<QToolButton *>("qt_calendar_nextmonth")) {
+            next->setIcon(QIcon(buatPanah(2, terang)));
+            next->setIconSize(QSize(18, 18));
+        }
+    }
 }

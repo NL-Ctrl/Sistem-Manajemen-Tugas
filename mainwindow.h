@@ -37,6 +37,8 @@ private slots:
 private:
     Ui::MainWindow *ui;
 
+        void siapkanIkon(const QString &folder);
+
     // Data backend (array dinamis milik tugas.h / tugas.cpp)
     Tugas *daftar;
     int jumlah;
