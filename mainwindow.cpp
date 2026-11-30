@@ -18,6 +18,10 @@
 #include <QPen>
 #include <QPixmap>
 #include <QPolygonF>
+#include <QApplication>
+#include <QStyle>
+#include <QStyleOptionViewItem>
+#include <QStyledItemDelegate>
 #include <QToolButton>
 
 #include <cstring>
@@ -110,6 +114,47 @@ static QPixmap buatPanah(int arah, const QColor &warna)
     return pm;
 }
 
+// Delegate untuk kolom Kuadran: stylesheet tabel (QTableWidget::item) membuat
+// warna latar dari setBackground() diabaikan, jadi warnanya digambar manual
+// sebagai "badge" berwarna.
+class DelegateKuadran : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override
+    {
+        QStyleOptionViewItem opt = option;
+        initStyleOption(&opt, index);
+
+        // Gambar latar baris (seleksi, garis bawah, dll.) tanpa teks
+        const QString teks = opt.text;
+        opt.text.clear();
+        opt.icon = QIcon();
+        const QWidget *widget = opt.widget;
+        QStyle *gaya = widget ? widget->style() : QApplication::style();
+        gaya->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, widget);
+
+        // Gambar badge warna kuadran + teksnya
+        const QBrush kuas = qvariant_cast<QBrush>(index.data(Qt::BackgroundRole));
+        const QRect kotak = option.rect.adjusted(6, 5, -6, -6);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(kuas.color());
+        painter->drawRoundedRect(kotak, 6, 6);
+
+        QFont huruf = option.font;
+        huruf.setBold(true);
+        painter->setFont(huruf);
+        painter->setPen(QColor::fromRgb(0x0d0f14));
+        painter->drawText(kotak, Qt::AlignCenter, teks);
+        painter->restore();
+    }
+};
+
 // ---------------------------------------------------------------------------
 // Konstruktor & Destruktor
 // ---------------------------------------------------------------------------
@@ -187,6 +232,9 @@ void MainWindow::siapkanTabel()
     header->setSectionResizeMode(5, QHeaderView::ResizeToContents); // Sisa Hari
     header->setSectionResizeMode(6, QHeaderView::ResizeToContents); // Status
     header->setSectionResizeMode(7, QHeaderView::ResizeToContents); // Detail / Progres
+
+    // Kolom Kuadran digambar dengan delegate agar warnanya tampil
+    ui->tabelTugas->setItemDelegateForColumn(1, new DelegateKuadran(ui->tabelTugas));
 
     // Deadline default: hari ini
     ui->inputDeadline->setDate(QDate::currentDate());
