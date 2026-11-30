@@ -1,32 +1,34 @@
 cmake_minimum_required(VERSION 3.19)
-project(untitled LANGUAGES CXX)
+project(SistemManajemenTugas LANGUAGES CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets)
 
 qt_standard_project_setup()
 
-qt_add_executable(untitled
+qt_add_executable(SistemManajemenTugas
     WIN32 MACOSX_BUNDLE
     main.cpp
     mainwindow.cpp
     mainwindow.h
     mainwindow.ui
+    tugas.h
+    tugas.cpp
 )
 
-target_link_libraries(untitled
+target_link_libraries(SistemManajemenTugas
     PRIVATE
         Qt::Core
         Qt::Widgets
 )
 
-install(TARGETS untitled
+install(TARGETS SistemManajemenTugas
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 
 qt_generate_deploy_app_script(
-    TARGET untitled
+    TARGET SistemManajemenTugas
     OUTPUT_SCRIPT deploy_script
     NO_UNSUPPORTED_PLATFORM_ERROR
 )
