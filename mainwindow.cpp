@@ -23,6 +23,7 @@
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
 #include <QToolButton>
+#include <QScrollArea>
 
 #include <cstring>
 #include <exception>
@@ -182,6 +183,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->labelRekomendasi->setTextFormat(Qt::PlainText);
     ui->labelKonflik->setTextFormat(Qt::PlainText);
 
+    siapkanPanelKiri();
     siapkanTabel();
     hubungkanSignalSlot();
 
@@ -238,6 +240,49 @@ void MainWindow::siapkanTabel()
 
     // Deadline default: hari ini
     ui->inputDeadline->setDate(QDate::currentDate());
+}
+
+void MainWindow::siapkanPanelKiri()
+{
+    const QString gayaScroll =
+        "QScrollArea { background: transparent; border: none; }";
+
+    // --- A) Kotak konflik: tinggi dibatasi, isi panjang bisa di-scroll ---
+    ui->labelKonflik->setWordWrap(true);
+    ui->labelKonflik->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    ui->labelRekomendasi->setWordWrap(true);
+
+    const int posisiKonflik = ui->layoutKiri->indexOf(ui->labelKonflik);
+    ui->layoutKiri->removeWidget(ui->labelKonflik);
+
+    QScrollArea *scrollKonflik = new QScrollArea(ui->panelKiri);
+    scrollKonflik->setWidgetResizable(true);
+    scrollKonflik->setFrameShape(QFrame::NoFrame);
+    scrollKonflik->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scrollKonflik->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    scrollKonflik->setMinimumHeight(60);
+    scrollKonflik->setMaximumHeight(150);
+    scrollKonflik->setStyleSheet(gayaScroll);
+    scrollKonflik->setWidget(ui->labelKonflik);
+    scrollKonflik->viewport()->setAutoFillBackground(false);
+    ui->layoutKiri->insertWidget(posisiKonflik, scrollKonflik);
+
+    // --- B) Seluruh panel kiri: bisa di-scroll jika lebih tinggi dari jendela ---
+    ui->layoutUtama->removeWidget(ui->panelKiri);
+
+    QScrollArea *scrollKiri = new QScrollArea(ui->centralwidget);
+    scrollKiri->setWidgetResizable(true);
+    scrollKiri->setFrameShape(QFrame::NoFrame);
+    scrollKiri->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scrollKiri->setFixedWidth(ui->panelKiri->maximumWidth() + 16);
+    scrollKiri->setStyleSheet(gayaScroll);
+    scrollKiri->setWidget(ui->panelKiri);
+    scrollKiri->viewport()->setAutoFillBackground(false);
+    ui->panelKiri->setAutoFillBackground(false);   // harus setelah setWidget()
+    ui->layoutUtama->insertWidget(0, scrollKiri);
+
+    // Jendela boleh lebih pendek karena panel kiri sudah bisa di-scroll
+    setMinimumHeight(600);
 }
 
 void MainWindow::hubungkanSignalSlot()

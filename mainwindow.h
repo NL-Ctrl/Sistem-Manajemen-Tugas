@@ -56,6 +56,8 @@ private:
     bool bacaForm(QString &nama, QString &matkul);
     int idTerpilih() const;
     void simpanData();
+
+        void siapkanPanelKiri();
 };
 
 #endif // MAINWINDOW_H
